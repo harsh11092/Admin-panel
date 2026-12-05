@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Calendar, Users, Clock } from "lucide-react";
+import { Plus, Trash2, Edit2, Calendar, Users, Clock } from "lucide-react";
 import { get, set } from "../utils/localStorage";
 import { toast, ToastContainer } from "react-toastify";
 import Swal from "sweetalert2";
@@ -264,12 +264,22 @@ export default function Batches() {
                     </td>
 
                     <td className="py-4 px-6">
-                      <button
-                        onClick={() => handleDelete(batch.id, batch.id)}
-                        className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => navigate(`/batches/${batch.id}/edit`)}
+                          className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
+                          title="Edit"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(batch.id, batch.id)}
+                          className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

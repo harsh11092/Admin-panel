@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authAPI } from "../utils/localStorage";
+import adminLogo from "../images/adminlogo.png";
 import { ToastContainer, toast } from "react-toastify";
 import Swal from "sweetalert2";
 import "react-toastify/dist/ReactToastify.css";
@@ -66,17 +67,13 @@ export default function Login() {
         <div className="w-full glass-card rounded-3xl p-8 sm:p-10">
           {/* Header */}
           <div className="text-center mb-10">
-            <div className="mx-auto mb-5 w-16 h-16 rounded-2xl flex items-center justify-center border border-mist-200 bg-mist-50">
-              <svg
-                className="w-8 h-8 text-accent-200"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                viewBox="0 0 24 24"
-              >
-                <path d="M12 3 4.5 6v5.5c0 4.7 3.2 7.8 7.5 9.5 4.3-1.7 7.5-4.8 7.5-9.5V6L12 3Z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
+            {/* Logo - gol badge */}
+            <div className="mx-auto mb-5 w-28 h-28 rounded-full border border-mist-200 bg-white p-3 flex items-center justify-center overflow-hidden shadow-[0_16px_32px_-24px_rgba(10,43,42,0.9)]">
+              <img
+                src={adminLogo}
+                alt="EduHub logo"
+                className="w-full h-full object-contain"
+              />
             </div>
 
             <h2 className="text-2xl font-semibold text-ink-950">
@@ -163,26 +160,6 @@ export default function Login() {
               {loading ? "SIGNING IN..." : "LOGIN TO DASHBOARD"}
             </button>
           </form>
-
-          {/* Demo Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("demo@example.com");
-              setPassword("demo123");
-              setTimeout(() => {
-                authAPI.login("demo@example.com", "demo123");
-                toast.success("Demo login successful!");
-                setTimeout(() => navigate("/dashboard"), 1000);
-              }, 500);
-            }}
-            className="w-full py-3 rounded-xl font-medium text-sm text-slate-600
-            border border-mist-200 bg-mist-50 mt-4
-            hover:bg-mist-100 hover:text-ink-950
-            transition-all duration-200"
-          >
-            Try Demo Account
-          </button>
 
           {/* Footer */}
           <p className="text-center text-xs text-slate-500 mt-8">

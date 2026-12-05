@@ -61,6 +61,7 @@ export default function AddBatch() {
       batchId: form.batchId.trim(),
       students: Number(form.students) || 0,
       capacity: Number(form.capacity),
+      active: true,
     };
 
     set("batches", [...batches, newBatch]);

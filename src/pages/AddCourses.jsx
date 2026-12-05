@@ -64,6 +64,7 @@ export default function AddCourse() {
       courseCode: form.courseCode.trim(),
       duration: Number(form.duration),
       fee: Number(form.fee),
+      status: "Active",
     };
 
     // Save course
@@ -160,8 +161,9 @@ export default function AddCourse() {
                 >
                   <option value="">Select category</option>
                   <option value="Development">Development</option>
+                  <option value="Software Development">Software Development</option>
                   <option value="Design">Design</option>
-                  <option value="Data">Data & Analytics</option>
+                  <option value="Data">Data Analytics</option>
                   <option value="Marketing">Marketing</option>
                 </select>
               </div>
@@ -220,7 +222,7 @@ export default function AddCourse() {
                   name="fee"
                   value={form.fee}
                   onChange={handleChange}
-                  placeholder="35000"
+                  placeholder="XXXXX"
                   min="0"
                   required
                   className={`pl-10 ${inputClass}`}

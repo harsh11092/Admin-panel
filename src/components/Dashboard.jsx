@@ -1,7 +1,8 @@
 ﻿import { useState, useEffect, useRef, Suspense } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { LogOut, Menu, X, LayoutDashboard, Users, BookOpen, Heart, Settings, HelpCircle, Bell, Search, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
-import { authAPI } from "../utils/localStorage";
+import { LogOut, Menu, X, LayoutDashboard, Users, BookOpen, Heart, Settings, HelpCircle, Bell, Search, ChevronLeft, ChevronRight, ChevronDown, Database, Camera, CalendarCheck } from "lucide-react";
+import { authAPI, readImageFile, set } from "../utils/localStorage";
+import adminLogo from "../images/adminlogo.png";
 import { useProfile } from "../hooks/useLocalStorage";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
@@ -9,8 +10,10 @@ import Swal from "sweetalert2";
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { label: "Students", path: "/students", icon: Users },
+  { label: "Student Data", path: "/student-data", icon: Database },
   { label: "Courses", path: "/courses", icon: BookOpen },
   { label: "Batches", path: "/batches", icon: Heart },
+  { label: "Attendance", path: "/attendance", icon: CalendarCheck },
 ];
 
 // Visitor ke current time ke hisaab se greeting
@@ -32,6 +35,8 @@ export default function DashboardLayout() {
   // Top bar ke profile logo ka dropdown menu (settings, help, logout)
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  // Admin photo change karne ke liye hidden input
+  const photoInputRef = useRef(null);
 
   // Collapse sirf desktop par lagta hai, mobile drawer hamesha poora khulta hai
   const hideWhenCollapsed = collapsed ? "md:hidden" : "";
@@ -68,6 +73,24 @@ export default function DashboardLayout() {
       document.removeEventListener("keydown", handleEscape);
     };
   }, [menuOpen]);
+
+  // Admin photo dashboard se hi badal do (Settings me bhi hai)
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+
+    if (!file) return;
+
+    try {
+      const photo = await readImageFile(file, 320);
+
+      // Purani profile values ke upar sirf photo badlo
+      set("profile", { ...profile, photo });
+      toast.success("Profile photo updated");
+    } catch {
+      toast.error("Photo add nahi ho saki - doosri image try karein");
+    }
+  };
 
   const handleLogout = () => {
     Swal.fire({
@@ -127,8 +150,12 @@ export default function DashboardLayout() {
           {/* Logo */}
           <div className={`flex items-center mb-8 ${collapsed ? "md:justify-center" : "justify-between"}`}>
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-accent-500 flex items-center justify-center shadow-[0_12px_24px_-14px_rgba(13,59,56,0.9)]">
-                <span className="text-white font-bold text-lg">E</span>
+              <div className="w-10 h-10 rounded-xl bg-white border border-mist-200 p-1 flex items-center justify-center overflow-hidden shadow-[0_12px_24px_-14px_rgba(13,59,56,0.9)]">
+                <img
+                  src={adminLogo}
+                  alt="EduHub logo"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className={hideWhenCollapsed}>
                 <h1 className="text-xl font-semibold text-ink-950 tracking-tight">EduHub</h1>
@@ -157,7 +184,10 @@ export default function DashboardLayout() {
           <p className={`text-[11px] uppercase text-slate-400 mb-4 px-2 font-semibold tracking-[0.18em] ${hideWhenCollapsed}`}>Main Menu</p>
           <nav className="space-y-1.5 mb-8 flex-1">
             {navItems.map(({ label, path, icon: Icon }) => {
-              const isActive = location.pathname === path;
+              // Detail / edit pages par bhi parent menu highlight rahe
+              const isActive =
+                location.pathname === path ||
+                location.pathname.startsWith(`${path}/`);
               return (
                 <button
                   key={label}
@@ -234,9 +264,17 @@ export default function DashboardLayout() {
               <div className="flex items-center gap-2">
                 <div
                   title={displayName}
-                  className="w-8 h-8 shrink-0 rounded-full bg-accent-500 flex items-center justify-center text-white text-xs font-bold"
+                  className="w-8 h-8 shrink-0 rounded-full bg-accent-500 flex items-center justify-center text-white text-xs font-bold overflow-hidden"
                 >
-                  {avatarLetter}
+                  {profile.photo ? (
+                    <img
+                      src={profile.photo}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    avatarLetter
+                  )}
                 </div>
                 <div className={`flex-1 min-w-0 ${hideWhenCollapsed}`}>
                   <p className="text-sm font-medium text-ink-950 truncate">{displayName}</p>
@@ -308,8 +346,16 @@ export default function DashboardLayout() {
                   <p className="text-sm font-medium text-ink-950">{displayName}</p>
                   <p className="text-xs text-slate-400">{displayRole}</p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-accent-500 flex items-center justify-center text-white font-bold">
-                  {avatarLetter}
+                <div className="w-10 h-10 rounded-full bg-accent-500 flex items-center justify-center text-white font-bold overflow-hidden">
+                  {profile.photo ? (
+                    <img
+                      src={profile.photo}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    avatarLetter
+                  )}
                 </div>
                 <ChevronDown
                   size={16}
@@ -323,11 +369,35 @@ export default function DashboardLayout() {
                   className="absolute right-0 mt-2 w-64 rounded-2xl border border-mist-200 bg-white p-2 z-50 shadow-[0_24px_50px_-24px_rgba(10,43,42,0.45)]"
                 >
                   {/* Menu ke upar profile summary */}
-                  <div className="px-3 py-2 mb-1 border-b border-mist-200">
-                    <p className="text-sm font-medium text-ink-950 truncate">{displayName}</p>
-                    <p className="text-xs text-slate-400 truncate">{profile.email}</p>
+                  <div className="px-3 py-2 mb-1 border-b border-mist-200 flex items-center gap-3">
+                    <div className="w-9 h-9 shrink-0 rounded-full bg-accent-500 flex items-center justify-center text-white text-sm font-bold overflow-hidden">
+                      {profile.photo ? (
+                        <img
+                          src={profile.photo}
+                          alt={displayName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        avatarLetter
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink-950 truncate">{displayName}</p>
+                      <p className="text-xs text-slate-400 truncate">{profile.email}</p>
+                    </div>
                   </div>
 
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      photoInputRef.current?.click();
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-500 hover:text-ink-950 hover:bg-mist-100 transition"
+                  >
+                    <Camera size={16} />
+                    <span className="text-sm">Change Photo</span>
+                  </button>
                   <button
                     role="menuitem"
                     onClick={() => {
@@ -367,6 +437,15 @@ export default function DashboardLayout() {
                 </div>
               )}
             </div>
+
+            {/* Admin photo select karne ke liye hidden input */}
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoChange}
+            />
           </div>
         </div>
 

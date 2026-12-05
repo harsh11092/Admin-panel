@@ -1,15 +1,29 @@
 
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-import { get, set } from "../utils/localStorage";
+import { useRef, useState } from "react";
+import { get, set, syncBatchCount, readImageFile } from "../utils/localStorage";
 import { toast, ToastContainer } from "react-toastify";
 import Swal from "sweetalert2";
 import "react-toastify/dist/ReactToastify.css";
-import { User, Mail, Phone, BookOpen } from "lucide-react";
+import {
+  User,
+  Mail,
+  Phone,
+  BookOpen,
+  IndianRupee,
+  Camera,
+  X,
+} from "lucide-react";
 
 export default function AddStudent() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+
+  // Student photo upload ke liye
+  const photoInputRef = useRef(null);
+
+  const [courses] = useState(() => get("courses"));
+  const [batches] = useState(() => get("batches"));
 
   const [form, setForm] = useState({
     firstName: "",
@@ -17,11 +31,56 @@ export default function AddStudent() {
     studentId: "",
     email: "",
     phone: "",
+    gender: "",
     course: "",
+    batchId: "",
+    admissionType: "",
+    fees: "",
+    photo: "",
   });
 
+  // Photo select hone par chhota karke form me rakho
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+
+    if (!file) return;
+
+    try {
+      const photo = await readImageFile(file);
+      setForm((current) => ({ ...current, photo }));
+    } catch {
+      toast.error("Photo add nahi ho saki - doosri image try karein");
+    }
+  };
+
+  // Courses page se course names, warna default list
+  const courseOptions = courses.length
+    ? courses.map((course) => course.courseName)
+    : [
+        "MERN Stack",
+        "Data Analytics",
+        "Digital Marketing",
+        "Data Science",
+        "Software Development",
+      ];
+
+  // Sirf selected course ke batches
+  const availableBatches = form.course
+    ? batches.filter((batch) => batch.course === form.course)
+    : batches;
+
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const name = e.target.name;
+    const value = e.target.value;
+
+    // Course badle to purani batch selection hata do
+    if (name === "course") {
+      setForm({ ...form, course: value, batchId: "" });
+      return;
+    }
+
+    setForm({ ...form, [name]: value });
   };
 
   const handleSubmit = (e) => {
@@ -53,10 +112,17 @@ export default function AddStudent() {
       ...form,
       id: Date.now().toString(),
       studentId: form.studentId.trim(),
+      admissionType: form.admissionType || "New",
+      fees: Number(form.fees) || 0,
+      status: "Active",
+      admissionDate: new Date().toISOString(),
     };
 
     // Save student
     set("students", [...students, newStudent]);
+
+    // Selected batch me count update karo
+    syncBatchCount(newStudent.batchId);
 
     Swal.fire({
       title: "Success!",
@@ -95,6 +161,54 @@ export default function AddStudent() {
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Student photo */}
+          <div className="flex items-center gap-5">
+            <div className="relative">
+              <div className="w-24 h-24 rounded-full border border-mist-200 bg-mist-50 flex items-center justify-center text-slate-400 overflow-hidden">
+                {form.photo ? (
+                  <img
+                    src={form.photo}
+                    alt="Student"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User size={32} />
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                title="Add / change photo"
+                className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-white border-2 border-white hover:bg-accent-400 transition"
+              >
+                <Camera size={14} />
+              </button>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-ink-950">Student Photo</p>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Optional - JPG ya PNG image
+              </p>
+              {form.photo && (
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, photo: "" })}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-rose-500 hover:text-rose-600"
+                >
+                  <X size={13} />
+                  Remove photo
+                </button>
+              )}
+            </div>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoChange}
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* First Name */}
             <div>
@@ -186,8 +300,26 @@ export default function AddStudent() {
                   onChange={handleChange}
                   placeholder="+91 90000 00000"
                   className={`pl-10 ${inputClass}`}
+                  required
                 />
               </div>
+            </div>
+
+             {/* Gender */}
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-2">
+                Gender
+              </label>
+              <select
+                name="gender"
+                value={form.gender}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="">Select gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
             </div>
 
             {/* Course */}
@@ -202,15 +334,79 @@ export default function AddStudent() {
                   value={form.course}
                   onChange={handleChange}
                   className={`pl-10 ${inputClass}`}
+                  required
                 >
                   <option value="">Select course</option>
-                  <option value="MERN Stack">MERN Stack</option>
-                  <option value="Frontend">Frontend</option>
-                  <option value="Backend">Backend</option>
-                  <option value="Data Science">Data Science</option>
+                  {courseOptions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Admission Type */}
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-2">
+                Admission Type
+              </label>
+              <select
+                name="admissionType"
+                value={form.admissionType}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="">Select  Type</option>
+                <option value="New">New Admission</option>
+              </select>
+            </div>
+
+            {/* Batch */}
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-2">
+                Batch
+              </label>
+              <select
+                name="batchId"
+                value={form.batchId}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="">Select batch</option>
+                {availableBatches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {batch.id} — {batch.course}
+                  </option>
+                ))}
+              </select>
+              
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Fees */}
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-2">
+                Fees
+              </label>
+              <div className="relative">
+                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <input
+                  type="number"
+                  name="fees"
+                  value={form.fees}
+                  onChange={handleChange}
+                  placeholder="XXXXX"
+                  min="0"
+                  className={`pl-10 ${inputClass}`}
+                />
+              </div>
+            </div>
+
+           
           </div>
 
           <div className="flex gap-3 pt-6 border-t border-mist-200">

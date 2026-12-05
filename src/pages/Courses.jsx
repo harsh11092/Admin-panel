@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, BookOpen, IndianRupee, Clock } from "lucide-react";
+import { Plus, Trash2, Edit2, BookOpen, IndianRupee, Clock } from "lucide-react";
 import { get, set } from "../utils/localStorage";
 import { toast, ToastContainer } from "react-toastify";
 import Swal from "sweetalert2";
@@ -42,6 +42,21 @@ export default function Courses() {
         toast.success("Course deleted successfully!");
       }
     });
+  };
+
+  // Active / Inactive toggle
+  const handleToggleStatus = (course) => {
+    const isActive = (course.status || "Active") === "Active";
+    const nextStatus = isActive ? "Inactive" : "Active";
+
+    const updatedCourses = courses.map((item) =>
+      item.id === course.id ? { ...item, status: nextStatus } : item
+    );
+
+    set("courses", updatedCourses);
+    setCourses(updatedCourses);
+
+    toast.success(`${course.courseName} is now ${nextStatus}`);
   };
 
   if (loading) {
@@ -107,7 +122,8 @@ export default function Courses() {
           {courses.map((course) => (
             <div
               key={course.id}
-              className="glass-card rounded-2xl p-6 transition hover:border-accent-500/25 group"
+              onClick={() => navigate(`/courses/${course.id}`)}
+              className="glass-card rounded-2xl p-6 transition hover:border-accent-500/25 group cursor-pointer"
             >
               <div className="flex justify-between items-start mb-4">
                 <div className="flex-1">
@@ -120,12 +136,28 @@ export default function Courses() {
                     {course.courseName}
                   </h3>
                 </div>
-                <button
-                  onClick={() => handleDelete(course.id, course.courseName)}
-                  className="p-2 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-50 transition opacity-0 group-hover:opacity-100"
-                >
-                  <Trash2 size={18} />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/courses/${course.id}/edit`);
+                    }}
+                    className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
+                    title="Edit"
+                  >
+                    <Edit2 size={18} />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(course.id, course.courseName);
+                    }}
+                    className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
+                    title="Delete"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3 text-sm mb-4 pb-4 border-b border-mist-200">
@@ -144,8 +176,47 @@ export default function Courses() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-slate-500 text-sm">Fee:</span>
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleStatus(course);
+                  }}
+                  className="inline-flex items-center gap-2"
+                  title={
+                    (course.status || "Active") === "Active"
+                      ? "Deactivate course"
+                      : "Activate course"
+                  }
+                >
+                  <span
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
+                      (course.status || "Active") === "Active"
+                        ? "bg-accent-500"
+                        : "bg-mist-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                        (course.status || "Active") === "Active"
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </span>
+                  <span
+                    className={`text-xs font-medium ${
+                      (course.status || "Active") === "Active"
+                        ? "text-accent-200"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    {(course.status || "Active") === "Active"
+                      ? "Active"
+                      : "Inactive"}
+                  </span>
+                </button>
+
                 <div className="flex items-center gap-1">
                   <IndianRupee size={18} className="text-accent-300" />
                   <span className="text-xl font-semibold text-accent-200">

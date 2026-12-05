@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   STUDENTS: "students",
   COURSES: "courses",
   BATCHES: "batches",
+  ATTENDANCE: "attendance",
   PROFILE: "profile",
   PREFERENCES: "preferences",
   ADMIN_LOGGED_IN: "adminLoggedIn",
@@ -22,6 +23,7 @@ export const DEFAULT_PROFILE = {
   institution: "EduHub",
   role: "Administrator",
   bio: "",
+  photo: "",
   updatedAt: null,
 };
 
@@ -35,8 +37,8 @@ export const DEFAULT_PREFERENCES = {
 
 // Demo login credentials. Ye sirf frontend check hai, real security nahi.
 export const ADMIN_CREDENTIALS = {
-  email: "harsh@gmail.com",
-  password: "harsh1234",
+  email: "hs310211@gmail.com",
+  password: "Harsh@1109@",
 };
 
 // Sab listeners ko batao ki ye key badli hai (null = poora storage clear)
@@ -100,6 +102,78 @@ export const authAPI = {
 
   isLoggedIn: () => readJSON(STORAGE_KEYS.ADMIN_LOGGED_IN, false) === true,
 };
+
+// Naya admission sirf 3 din tak "New Admission" label dikhata hai
+export const NEW_ADMISSION_DAYS = 3;
+
+// Student ka admission recent hai ya nahi
+export function isRecentAdmission(student) {
+  if (!student || student.admissionType === "Old") return false;
+
+  // admissionDate ho to wahi, warna purane students ki id hi timestamp hai
+  const time = student.admissionDate
+    ? new Date(student.admissionDate).getTime()
+    : Number(student.id);
+
+  if (!time) return false;
+
+  return Date.now() - time <= NEW_ADMISSION_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// Batch ka enrolled students count actual students se sync karo
+// (student add / edit / delete ke baad call hota hai)
+export function syncBatchCount(batchId) {
+  if (!batchId) return;
+
+  const students = readJSON(STORAGE_KEYS.STUDENTS, []);
+  const batches = readJSON(STORAGE_KEYS.BATCHES, []);
+  const index = batches.findIndex((batch) => batch.id === batchId);
+
+  if (index === -1) return;
+
+  const enrolled = students.filter(
+    (student) => student.batchId === batchId
+  ).length;
+
+  const updatedBatches = batches.map((batch, i) =>
+    i === index ? { ...batch, students: enrolled } : batch
+  );
+
+  writeJSON(STORAGE_KEYS.BATCHES, updatedBatches);
+}
+
+// Image ko chhota karke data URL me badlo (localStorage me fit ho jaye)
+export function readImageFile(file, maxSize = 200) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const image = new Image();
+
+      image.onload = () => {
+        const scale = Math.min(
+          1,
+          maxSize / Math.max(image.width, image.height)
+        );
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      };
+
+      image.onerror = () => reject(new Error("Invalid image"));
+      image.src = reader.result;
+    };
+
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
 
 // Purane naam - doosri files ke liye, taaki ye na tootein
 export const get = (key, defaultValue = []) => readJSON(key, defaultValue);

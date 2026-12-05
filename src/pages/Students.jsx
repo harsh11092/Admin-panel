@@ -1,8 +1,8 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, Trash2, Edit2, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { get, set } from "../utils/localStorage";
+import { Plus, Search, Trash2, Edit2, ChevronLeft, ChevronRight, UserCheck, UserX, Camera } from "lucide-react";
+import { get, set, syncBatchCount, readImageFile } from "../utils/localStorage";
 import { ToastContainer, toast } from "react-toastify";
 import Swal from "sweetalert2";
 import "react-toastify/dist/ReactToastify.css";
@@ -15,10 +15,12 @@ export default function Students() {
 
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [editingId, setEditingId] = useState(null);
-  const [editForm, setEditForm] = useState({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  // Student photo upload ke liye
+  const photoInputRef = useRef(null);
+  const [uploadStudentId, setUploadStudentId] = useState(null);
 
   // Loading animation
   useEffect(() => {
@@ -41,6 +43,8 @@ export default function Students() {
       color: "#0a2b2a",
     }).then((result) => {
       if (result.isConfirmed) {
+        const deletedStudent = students.find((student) => student.id === id);
+
         const updatedStudents = students.filter(
           (student) => student.id !== id
         );
@@ -48,49 +52,59 @@ export default function Students() {
         set("students", updatedStudents);
         setStudents(updatedStudents);
 
+        // Us student ki batch ka count bhi update karo
+        syncBatchCount(deletedStudent?.batchId);
+
         toast.success("Student deleted successfully!");
       }
     });
   };
 
-  // Edit start
-  const handleEditStart = (student) => {
-    setEditingId(student.id);
-    setEditForm(student);
-  };
+  // Active / Inactive toggle
+  const handleToggleStatus = (student) => {
+    const nextStatus = student.status === "Inactive" ? "Active" : "Inactive";
 
-  // Edit cancel
-  const handleEditCancel = () => {
-    setEditingId(null);
-    setEditForm({});
-  };
-
-  // Edit form change
-  const handleEditChange = (e) => {
-    setEditForm({
-      ...editForm,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // Save edited student
-  const handleEditSave = (id) => {
-    if (!editForm.firstName || !editForm.lastName || !editForm.email) {
-      toast.error("Please fill required fields");
-      return;
-    }
-
-    const updatedStudents = students.map((student) =>
-      student.id === id ? { ...student, ...editForm } : student
+    const updatedStudents = students.map((item) =>
+      item.id === student.id ? { ...item, status: nextStatus } : item
     );
 
     set("students", updatedStudents);
     setStudents(updatedStudents);
 
-    setEditingId(null);
-    setEditForm({});
+    toast.success(`Student marked as ${nextStatus}`);
+  };
 
-    toast.success("Student updated successfully!");
+  // Student photo add / change
+  const handlePhotoClick = (studentId) => {
+    setUploadStudentId(studentId);
+
+    if (photoInputRef.current) {
+      photoInputRef.current.value = "";
+      photoInputRef.current.click();
+    }
+  };
+
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file || !uploadStudentId) return;
+
+    try {
+      const photo = await readImageFile(file);
+
+      const updatedStudents = students.map((student) =>
+        student.id === uploadStudentId ? { ...student, photo } : student
+      );
+
+      set("students", updatedStudents);
+      setStudents(updatedStudents);
+
+      toast.success("Student photo updated");
+    } catch {
+      toast.error("Photo add nahi ho saki - doosri image try karein");
+    } finally {
+      setUploadStudentId(null);
+    }
   };
 
   // Search filter
@@ -121,11 +135,7 @@ export default function Students() {
 
   const goToPage = (number) => {
     setPage(Math.min(Math.max(1, number), totalPages));
-    setEditingId(null);
   };
-
-  const editInputClass =
-    "w-full px-2 py-1 rounded-lg glass-input text-sm transition";
 
   if (loading) {
     return (
@@ -222,128 +232,106 @@ export default function Students() {
               </thead>
               <tbody>
                 {paginatedStudents.map((student) => (
-                  <tr key={student.id} className="border-b border-mist-200/70 hover:bg-mist-50 transition">
-                    {editingId === student.id ? (
-                      <>
-                        <td className="py-4 px-6">
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              name="firstName"
-                              value={editForm.firstName}
-                              onChange={handleEditChange}
-                              className={editInputClass}
-                              placeholder="First name"
+                  <tr
+                    key={student.id}
+                    onClick={() => navigate(`/students/${student.id}`)}
+                    className="border-b border-mist-200/70 hover:bg-mist-50 transition cursor-pointer"
+                  >
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-accent-500 flex items-center justify-center text-white text-sm font-bold overflow-hidden shrink-0">
+                          {student.photo ? (
+                            <img
+                              src={student.photo}
+                              alt={student.firstName}
+                              className="w-full h-full object-cover"
                             />
-                            <input
-                              type="text"
-                              name="lastName"
-                              value={editForm.lastName}
-                              onChange={handleEditChange}
-                              className={editInputClass}
-                              placeholder="Last name"
-                            />
-                          </div>
-                        </td>
-                        <td className="py-4 px-6">
-                          <input
-                            type="email"
-                            name="email"
-                            value={editForm.email}
-                            onChange={handleEditChange}
-                            className={editInputClass}
-                            placeholder="Email"
-                          />
-                        </td>
-                        <td className="py-4 px-6">
-                          <select
-                            name="course"
-                            value={editForm.course || ""}
-                            onChange={handleEditChange}
-                            className={editInputClass}
-                          >
-                            <option value="">Select course</option>
-                            <option value="MERN Stack">MERN Stack</option>
-                            <option value="Frontend">Frontend</option>
-                            <option value="Backend">Backend</option>
-                            <option value="Data Science">Data Science</option>
-                          </select>
-                        </td>
-                        <td className="py-4 px-6">
-                          <span className="inline-block px-3 py-1 rounded-full border border-mint-200 bg-mint-100 text-accent-200 text-xs font-medium">
-                            Active
-                          </span>
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditSave(student.id)}
-                              className="px-3 py-1.5 rounded-lg bg-accent-500 text-white text-xs font-semibold hover:bg-accent-400 transition"
-                            >
-                              Save
-                            </button>
-                            <button
-                              onClick={handleEditCancel}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
-                            >
-                              <X size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-accent-500 flex items-center justify-center text-white text-sm font-bold">
-                              {student.firstName?.[0]?.toUpperCase() || "S"}
-                            </div>
-                            <div>
-                              <p className="font-medium text-ink-950">
-                                {student.firstName} {student.lastName}
-                              </p>
-                              <p className="text-xs text-slate-400">
-                                ID: {student.id.slice(0, 8)}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-4 px-6 text-slate-500 text-sm">
-                          {student.email}
-                        </td>
-                        <td className="py-4 px-6 text-slate-500 text-sm">
-                          {student.course || "—"}
-                        </td>
-                        <td className="py-4 px-6">
-                          <span className="inline-block px-3 py-1 rounded-full border border-mint-200 bg-mint-100 text-accent-200 text-xs font-medium">
-                            Active
-                          </span>
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditStart(student)}
-                              className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
-                              title="Edit"
-                            >
-                              <Edit2 size={16} />
-                            </button>
-                            <button
-                              onClick={() =>
-                                handleDelete(
-                                  student.id,
-                                  `${student.firstName} ${student.lastName}`
-                                )
-                              }
-                              className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
-                              title="Delete"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    )}
+                          ) : (
+                            student.firstName?.[0]?.toUpperCase() || "S"
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-medium text-ink-950">
+                            {student.firstName} {student.lastName}
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            ID: {student.studentId || student.id.slice(0, 8)}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-6 text-slate-500 text-sm">
+                      {student.email}
+                    </td>
+                    <td className="py-4 px-6 text-slate-500 text-sm">
+                      {student.course || "—"}
+                    </td>
+                    <td className="py-4 px-6">
+                      <span
+                        className={`inline-block px-3 py-1 rounded-full border text-xs font-medium ${
+                          (student.status || "Active") === "Active"
+                            ? "border-mint-200 bg-mint-100 text-accent-200"
+                            : "border-mist-300 bg-mist-100 text-slate-500"
+                        }`}
+                      >
+                        {student.status || "Active"}
+                      </span>
+                    </td>
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePhotoClick(student.id);
+                          }}
+                          className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
+                          title="Add / change photo"
+                        >
+                          <Camera size={16} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleStatus(student);
+                          }}
+                          className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
+                          title={
+                            (student.status || "Active") === "Active"
+                              ? "Deactivate"
+                              : "Activate"
+                          }
+                        >
+                          {(student.status || "Active") === "Active" ? (
+                            <UserX size={16} />
+                          ) : (
+                            <UserCheck size={16} />
+                          )}
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/students/${student.id}/edit`);
+                          }}
+                          className="p-2 rounded-lg text-slate-400 hover:text-accent-300 hover:bg-mist-100 transition"
+                          title="Edit"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(
+                              student.id,
+                              `${student.firstName} ${student.lastName}`
+                            );
+                          }}
+                          className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition"
+                          title="Delete"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -422,6 +410,15 @@ export default function Students() {
           </div>
         </div>
       )}
+
+      {/* Hidden file input - student photo ke liye */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handlePhotoChange}
+      />
     </div>
   );
 }

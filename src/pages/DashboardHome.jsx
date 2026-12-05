@@ -431,8 +431,16 @@ export default function DashboardHome() {
                   <tr key={student.id} className="border-b border-mist-200/70 hover:bg-mist-50 transition">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-accent-500 flex items-center justify-center text-white text-xs font-bold">
-                          {student.firstName?.[0] || 'S'}
+                        <div className="w-8 h-8 rounded-full bg-accent-500 flex items-center justify-center text-white text-xs font-bold overflow-hidden shrink-0">
+                          {student.photo ? (
+                            <img
+                              src={student.photo}
+                              alt={student.firstName}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            student.firstName?.[0] || 'S'
+                          )}
                         </div>
                         <span className="text-ink-950 font-medium">{student.firstName} {student.lastName}</span>
                       </div>

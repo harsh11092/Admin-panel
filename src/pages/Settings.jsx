@@ -1,11 +1,11 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   User, Mail, Phone, Building2, Briefcase, Save, RotateCcw,
   Bell, CalendarClock, MessageSquare, HardDrive, Sun, ShieldCheck,
-  Download, Upload,
+  Download, Upload, Camera, X,
 } from "lucide-react";
-import { get, set } from "../utils/localStorage";
+import { get, set, readImageFile } from "../utils/localStorage";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -16,6 +16,7 @@ const defaultProfile = {
   institution: "EduHub",
   role: "Administrator",
   bio: "",
+  photo: "",
   updatedAt: null,
 };
 
@@ -70,6 +71,9 @@ export default function Settings() {
 
   const [saving, setSaving] = useState(false);
 
+  // Admin profile photo upload ke liye
+  const photoInputRef = useRef(null);
+
   const counts = {
     students: get("students").length,
     courses: get("courses").length,
@@ -78,6 +82,21 @@ export default function Settings() {
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  // Photo select hone par chhota karke form me rakho (Save par save hogi)
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+
+    if (!file) return;
+
+    try {
+      const photo = await readImageFile(file, 320);
+      setForm((current) => ({ ...current, photo }));
+    } catch {
+      toast.error("Photo add nahi ho saki - doosri image try karein");
+    }
   };
 
   const handleSave = (e) => {
@@ -234,6 +253,54 @@ export default function Settings() {
               <p className="text-sm text-slate-500 mt-1">
                 These details are used across your admin panel
               </p>
+            </div>
+
+            {/* Profile photo */}
+            <div className="flex items-center gap-5 mb-6">
+              <div className="relative">
+                <div className="w-20 h-20 rounded-full bg-accent-500 flex items-center justify-center text-white text-2xl font-bold overflow-hidden">
+                  {form.photo ? (
+                    <img
+                      src={form.photo}
+                      alt={form.fullName || "Admin"}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  title="Add / change photo"
+                  className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-accent-500 text-white border-2 border-white hover:bg-accent-400 transition"
+                >
+                  <Camera size={14} />
+                </button>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-ink-950">Profile Photo</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Dashboard ke top bar aur sidebar me dikhti hai
+                </p>
+                {form.photo && (
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, photo: "" })}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-rose-500 hover:text-rose-600"
+                  >
+                    <X size={13} />
+                    Remove photo
+                  </button>
+                )}
+              </div>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handlePhotoChange}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -415,8 +482,16 @@ export default function Settings() {
           {/* Account summary */}
           <div className="glass-card rounded-2xl p-6">
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full bg-accent-500 flex items-center justify-center text-white text-2xl font-bold shadow-[0_14px_30px_-16px_rgba(13,59,56,0.9)]">
-                {initials}
+              <div className="w-20 h-20 rounded-full bg-accent-500 flex items-center justify-center text-white text-2xl font-bold shadow-[0_14px_30px_-16px_rgba(13,59,56,0.9)] overflow-hidden">
+                {form.photo ? (
+                  <img
+                    src={form.photo}
+                    alt={form.fullName || "Admin"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
               <p className="mt-4 text-lg font-semibold text-ink-950">{form.fullName || "Harsh"}</p>
               <p className="text-sm text-slate-500">{form.role}</p>
